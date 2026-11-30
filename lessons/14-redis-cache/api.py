@@ -2,7 +2,8 @@
 # If Redis isn't running, everything still works; searches just always come from MongoDB.
 #
 # Run:   python api.py
-# Open:  http://127.0.0.1:8000
+# Open:  http://127.0.0.1:8080
+# bf76d7d3e62d2a5f763093868907130ed9207f764148b414d92130c0c81db5e1
 
 import json
 import os
@@ -26,13 +27,26 @@ client = MongoClient(os.getenv("MONGO_URL", "mongodb://localhost:27017"))
 db = client[os.getenv("MONGO_DB", "noidx_10k")]
 
 # A short timeout, so a missing Redis costs a fraction of a second, not a hang.
-cache = redis.Redis.from_url(
-    os.getenv("REDIS_URL", "redis://localhost:6379/0"),
+# cache = redis.Redis.from_url(
+#     os.getenv("REDIS_URL", "redis://localhost:6379/0"),
+#     decode_responses=True,
+#     socket_connect_timeout=0.3,
+#     socket_timeout=0.3,
+# )
+
+# print(os.environ["REDIS_PASS"])
+
+cache = redis.Redis(
+    host="165.245.138.189",
+    port=6379,
+    password=os.environ["REDIS_PASS"],
+    db=0,
     decode_responses=True,
-    socket_connect_timeout=0.3,
-    socket_timeout=0.3,
+    socket_connect_timeout=5,
 )
+
 CACHE_SECONDS = int(os.getenv("CACHE_SECONDS", "30"))
+print(f"cache seconds: {CACHE_SECONDS}")
 
 app = FastAPI()
 
@@ -84,7 +98,7 @@ def next_id(name, count=1):
     counter = db.counters.find_one_and_update(
         {"_id": name}, {"$inc": {"seq": count}}, return_document=ReturnDocument.AFTER
     )
-    return counter["seq"] - count + 1
+    return counter["seq"] - count + 1  # type: ignore
 
 
 # noidx_10k only has a purchase_id counter, so start the other two after the existing ids.
@@ -405,4 +419,4 @@ def create_purchase(new: NewPurchase):
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=8080)
+    uvicorn.run("api:app", host="127.0.0.1", port=8080, reload=True)
